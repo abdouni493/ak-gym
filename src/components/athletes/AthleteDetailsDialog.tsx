@@ -107,6 +107,10 @@ export const AthleteDetailsDialog: React.FC<Props> = ({ isOpen, onClose, athlete
   const subDebt = subs.reduce((s, x) => s + Number(x.remaining || 0), 0);
   const feeDebt = fees.reduce((s, x) => s + Number(x.remaining || 0), 0);
   const totalDebt = subDebt + feeDebt;
+  // `athlete.total_paid` only tracks subscription payments; extra fees (e.g. the
+  // registration fee) carry their own `amount_paid`, so add them in for the real total.
+  const feePaid = fees.reduce((s, x) => s + Number(x.amount_paid || 0), 0);
+  const totalPaid = Number(athlete?.total_paid || 0) + feePaid;
   const left = athlete ? daysLeft(athlete.subscription_expiry) : null;
   const presentCount = attendance.filter((a) => a.status === 'present').length;
   const absentCount = attendance.filter((a) => a.status === 'absent').length;
@@ -324,7 +328,7 @@ export const AthleteDetailsDialog: React.FC<Props> = ({ isOpen, onClose, athlete
                 <TabsContent value="info" className="space-y-4">
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     {[
-                      { label: tr('Total payé', 'إجمالي المدفوع'), value: formatDZD(athlete.total_paid), tone: 'text-green-400' },
+                      { label: tr('Total payé', 'إجمالي المدفوع'), value: formatDZD(totalPaid), tone: 'text-green-400' },
                       { label: tr('Dette totale', 'إجمالي الدين'), value: formatDZD(totalDebt), tone: totalDebt > 0 ? 'text-red-400' : 'text-green-400' },
                       { label: tr('Présences', 'الحضور'), value: presentCount, tone: 'text-blue-300' },
                       { label: tr('Absences', 'الغياب'), value: absentCount, tone: 'text-orange-300' },
