@@ -61,6 +61,7 @@ export const Athletes: React.FC = () => {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [sportFilter, setSportFilter] = useState('all');
+  const [genderFilter, setGenderFilter] = useState<'male' | 'female' | 'all'>('male');
   const [view, setView] = useState<ViewMode>('cards');
   const [hiddenAlerts, setHiddenAlerts] = useState<string[]>(readHidden);
 
@@ -129,9 +130,10 @@ export const Athletes: React.FC = () => {
         || (filter === 'expired' && (st === 'expired' || st === 'none'))
         || (filter === 'debt' && (debts[a.id] ?? 0) > 0);
       const matchesSport = sportFilter === 'all' || a.sport_id === sportFilter;
-      return matchesSearch && matchesFilter && matchesSport;
+      const matchesGender = genderFilter === 'all' || a.gender === genderFilter;
+      return matchesSearch && matchesFilter && matchesSport && matchesGender;
     });
-  }, [athletes, search, filter, sportFilter, debts]);
+  }, [athletes, search, filter, sportFilter, genderFilter, debts]);
 
   const expiredList = useMemo(() => athletes.filter((a) => athleteState(a) === 'expired'), [athletes]);
   const expiringList = useMemo(() => athletes.filter((a) => athleteState(a) === 'expiring'), [athletes]);
@@ -382,6 +384,14 @@ export const Athletes: React.FC = () => {
                 <SelectContent className="bg-gym-gray border-gym-gold/30 text-gym-gold-light">
                   <SelectItem value="all">{tr('Tous les sports', 'كل الرياضات')}</SelectItem>
                   {sports.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={genderFilter} onValueChange={(v) => setGenderFilter(v as 'male' | 'female' | 'all')}>
+                <SelectTrigger className="w-full md:w-48 bg-gym-black border-gym-gold/30 text-gym-gold-light"><SelectValue /></SelectTrigger>
+                <SelectContent className="bg-gym-gray border-gym-gold/30 text-gym-gold-light">
+                  <SelectItem value="male">{tr('Hommes', 'رجال')}</SelectItem>
+                  <SelectItem value="female">{tr('Femmes', 'نساء')}</SelectItem>
+                  <SelectItem value="all">{tr('Tous', 'الكل')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
