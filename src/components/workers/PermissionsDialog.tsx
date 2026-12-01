@@ -7,9 +7,11 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import * as Icons from 'lucide-react';
-import { Shield, Check, AlertTriangle } from 'lucide-react';
+import { Shield, Check, AlertTriangle, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { INTERFACES } from '@/lib/permissions';
+import {
+  INTERFACES, ATHLETE_SCOPE_MEN, ATHLETE_SCOPE_WOMEN, AthleteGenderScope,
+} from '@/lib/permissions';
 import { getWorkerPermissions, setWorkerPermissions, PermRow, Worker } from '@/lib/api/workers';
 import { describeError } from '@/lib/supabase';
 import { toast } from '@/hooks/use-toast';
@@ -38,6 +40,7 @@ const iconFor = (name: string): React.ComponentType<{ className?: string }> =>
 export const PermissionsDialog: React.FC<Props> = ({ isOpen, onClose, worker, onSaved }) => {
   const [visible, setVisible] = useState<Set<string>>(new Set());
   const [actions, setActions] = useState<Set<string>>(new Set()); // "iface:action"
+  const [genderScope, setGenderScope] = useState<AthleteGenderScope>('both');
   const [selected, setSelected] = useState<string>(INTERFACES[0].key);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -54,12 +57,24 @@ export const PermissionsDialog: React.FC<Props> = ({ isOpen, onClose, worker, on
         if (!active) return;
         const v = new Set<string>();
         const a = new Set<string>();
+        let scope: AthleteGenderScope = 'both';
         for (const r of rows) {
-          if (r.action_key === null) v.add(r.interface_key);
-          else a.add(`${r.interface_key}:${r.action_key}`);
+          if (r.action_key === null) {
+            v.add(r.interface_key);
+          } else if (r.interface_key === 'athletes' && r.action_key === ATHLETE_SCOPE_MEN) {
+            // Gender scope is a single-choice visibility rule, not a catalog
+            // action — keep it out of `actions` so it never shows as a phantom
+            // checkbox or gets counted / cleared by "Tout" / "Aucun".
+            scope = 'men';
+          } else if (r.interface_key === 'athletes' && r.action_key === ATHLETE_SCOPE_WOMEN) {
+            scope = 'women';
+          } else {
+            a.add(`${r.interface_key}:${r.action_key}`);
+          }
         }
         setVisible(v);
         setActions(a);
+        setGenderScope(scope);
         setSelected(INTERFACES[0].key);
       } catch (e) {
         toast({ title: tr('Impossible de charger les permissions', 'تعذر تحميل الصلاحيات'), description: describeError(e), variant: 'destructive' });
@@ -137,6 +152,13 @@ export const PermissionsDialog: React.FC<Props> = ({ isOpen, onClose, worker, on
           return { interface_key: i, action_key: a };
         }),
       ];
+      // Persist the athlete gender scope as a special athletes row. 'both' stores
+      // nothing, which reads back as "no restriction".
+      if (genderScope === 'men') {
+        rows.push({ interface_key: 'athletes', action_key: ATHLETE_SCOPE_MEN });
+      } else if (genderScope === 'women') {
+        rows.push({ interface_key: 'athletes', action_key: ATHLETE_SCOPE_WOMEN });
+      }
       await setWorkerPermissions(worker.id, rows);
       toast({
         title: tr('Permissions enregistrées', 'تم حفظ الصلاحيات'),
@@ -153,7 +175,7 @@ export const PermissionsDialog: React.FC<Props> = ({ isOpen, onClose, worker, on
 
   return (
     <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="bg-gym-gray border-gym-gold/20 text-gym-gold max-w-4xl">
+      <DialogContent className="bg-gym-gray border-gym-gold/20 text-gym-gold max-w-4xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 gradient-text">
             <Shield className="w-5 h-5" />
@@ -176,6 +198,55 @@ export const PermissionsDialog: React.FC<Props> = ({ isOpen, onClose, worker, on
         {loading ? (
           <div className="py-12 text-center text-gym-gold/50">{tr('Chargement des permissions…', 'جارٍ تحميل الصلاحيات…')}</div>
         ) : (
+          <>
+          {/* Athlete gender scope — which athletes this worker may see */}
+          <div className="rounded-lg border border-gym-gold/20 p-3 space-y-2">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-gym-gold/80" />
+              <h3 className="text-sm font-semibold text-gym-gold/80">
+                {tr('Athlètes visibles', 'الرياضيون المرئيون')}
+              </h3>
+            </div>
+            <p className="text-[11px] text-gym-gold/40 leading-snug">
+              {tr(
+                'Choisissez quels athlètes cet employé peut voir dans l’interface Athlètes.',
+                'اختر الرياضيين الذين يمكن لهذا العامل رؤيتهم في واجهة الرياضيين.',
+              )}
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                { key: 'men', label: tr('Hommes seulement', 'الرجال فقط') },
+                { key: 'women', label: tr('Femmes seulement', 'النساء فقط') },
+                { key: 'both', label: tr('Les deux', 'كلاهما') },
+              ] as { key: AthleteGenderScope; label: string }[]).map((opt) => {
+                const on = genderScope === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setGenderScope(opt.key)}
+                    className={cn(
+                      'rounded-lg border px-3 py-2 text-sm transition-colors text-center',
+                      on
+                        ? 'bg-gym-gold text-gym-black border-gym-gold font-semibold'
+                        : 'border-gym-gold/25 text-gym-gold/70 hover:bg-gym-gold/10',
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            {!visible.has('athletes') && genderScope !== 'both' && (
+              <p className="text-[11px] text-amber-300/80 leading-snug">
+                {tr(
+                  'L’interface Athlètes est masquée pour cet employé — cochez-la ci-dessous pour que ce filtre prenne effet.',
+                  'واجهة الرياضيين مخفية عن هذا العامل — فعّلها أدناه حتى يسري هذا الفلتر.',
+                )}
+              </p>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Interfaces */}
             <div className="space-y-2">
@@ -281,6 +352,7 @@ export const PermissionsDialog: React.FC<Props> = ({ isOpen, onClose, worker, on
               </ScrollArea>
             </div>
           </div>
+          </>
         )}
 
         <DialogFooter className="gap-2">

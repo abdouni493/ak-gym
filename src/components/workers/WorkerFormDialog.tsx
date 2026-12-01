@@ -187,7 +187,7 @@ export const WorkerFormDialog: React.FC<Props> = ({ isOpen, onClose, worker, onS
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 gradient-text">
             <UserPlus className="w-5 h-5" />
-            {isEdit ? `Edit ${worker?.full_name}` : tr('Nouvel employé', 'عامل جديد')}
+            {isEdit ? tr(`Modifier ${worker?.full_name}`, `تعديل ${worker?.full_name}`) : tr('Nouvel employé', 'عامل جديد')}
           </DialogTitle>
           <DialogDescription className="text-gym-gold/60">
             {isEdit
@@ -250,7 +250,7 @@ export const WorkerFormDialog: React.FC<Props> = ({ isOpen, onClose, worker, onS
               <SelectContent className="bg-gym-gray border-gym-gold/30 text-gym-gold">
                 {roles.map((r) => (
                   <SelectItem key={r.id} value={r.id}>
-                    {r.name}{r.is_admin ? ' (full access)' : ''}
+                    {r.name}{r.is_admin ? tr(' (accès complet)', ' (وصول كامل)') : ''}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -289,5 +289,11 @@ export const useAuth = () => {
 /** Convenience hook for gating buttons: `const can = usePermissions();` */
 export const usePermissions = () => {
   const { can, canView, permissions } = useAuth();
-  return { can, canView, isAdmin: permissions.admin };
+  return {
+    can,
+    canView,
+    isAdmin: permissions.admin,
+    /** 'male' / 'female' to restrict the athlete list, or null for no restriction. */
+    athleteGender: permissions.athleteGender(),
+  };
 };

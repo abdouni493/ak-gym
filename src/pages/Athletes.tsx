@@ -48,7 +48,7 @@ const readHidden = (): string[] => {
 };
 
 export const Athletes: React.FC = () => {
-  const { can } = usePermissions();
+  const { can, athleteGender } = usePermissions();
   const { t, tr, fmtDate } = useLang();
 
   const [athletes, setAthletes] = useState<Athlete[]>([]);
@@ -61,7 +61,10 @@ export const Athletes: React.FC = () => {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [sportFilter, setSportFilter] = useState('all');
-  const [genderFilter, setGenderFilter] = useState<'male' | 'female' | 'all'>('male');
+  // When a worker is scoped to one gender, that scope wins and the picker is
+  // hidden; otherwise the picker controls the filter (default: men).
+  const [genderFilter, setGenderFilter] = useState<'male' | 'female' | 'all'>(athleteGender ?? 'male');
+  const effectiveGender: 'male' | 'female' | 'all' = athleteGender ?? genderFilter;
   const [view, setView] = useState<ViewMode>('cards');
   const [hiddenAlerts, setHiddenAlerts] = useState<string[]>(readHidden);
 
@@ -130,10 +133,10 @@ export const Athletes: React.FC = () => {
         || (filter === 'expired' && (st === 'expired' || st === 'none'))
         || (filter === 'debt' && (debts[a.id] ?? 0) > 0);
       const matchesSport = sportFilter === 'all' || a.sport_id === sportFilter;
-      const matchesGender = genderFilter === 'all' || a.gender === genderFilter;
+      const matchesGender = effectiveGender === 'all' || a.gender === effectiveGender;
       return matchesSearch && matchesFilter && matchesSport && matchesGender;
     });
-  }, [athletes, search, filter, sportFilter, genderFilter, debts]);
+  }, [athletes, search, filter, sportFilter, effectiveGender, debts]);
 
   const expiredList = useMemo(() => athletes.filter((a) => athleteState(a) === 'expired'), [athletes]);
   const expiringList = useMemo(() => athletes.filter((a) => athleteState(a) === 'expiring'), [athletes]);
@@ -386,14 +389,22 @@ export const Athletes: React.FC = () => {
                   {sports.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Select value={genderFilter} onValueChange={(v) => setGenderFilter(v as 'male' | 'female' | 'all')}>
-                <SelectTrigger className="w-full md:w-48 bg-gym-black border-gym-gold/30 text-gym-gold-light"><SelectValue /></SelectTrigger>
-                <SelectContent className="bg-gym-gray border-gym-gold/30 text-gym-gold-light">
-                  <SelectItem value="male">{tr('Hommes', 'رجال')}</SelectItem>
-                  <SelectItem value="female">{tr('Femmes', 'نساء')}</SelectItem>
-                  <SelectItem value="all">{tr('Tous', 'الكل')}</SelectItem>
-                </SelectContent>
-              </Select>
+              {athleteGender === null ? (
+                <Select value={genderFilter} onValueChange={(v) => setGenderFilter(v as 'male' | 'female' | 'all')}>
+                  <SelectTrigger className="w-full md:w-48 bg-gym-black border-gym-gold/30 text-gym-gold-light"><SelectValue /></SelectTrigger>
+                  <SelectContent className="bg-gym-gray border-gym-gold/30 text-gym-gold-light">
+                    <SelectItem value="male">{tr('Hommes', 'رجال')}</SelectItem>
+                    <SelectItem value="female">{tr('Femmes', 'نساء')}</SelectItem>
+                    <SelectItem value="all">{tr('Tous', 'الكل')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              ) : (
+                // Worker is restricted to one gender — show it as a fixed, read-only label.
+                <div className="w-full md:w-48 flex items-center justify-center gap-2 rounded-md border border-gym-gold/30 bg-gym-black/60 px-3 text-sm text-gym-gold-light">
+                  <Users className="w-4 h-4 text-gym-gold/60" />
+                  {athleteGender === 'male' ? tr('Hommes', 'رجال') : tr('Femmes', 'نساء')}
+                </div>
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
               {filterChips.map((c) => (

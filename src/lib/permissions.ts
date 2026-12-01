@@ -182,6 +182,26 @@ export const INTERFACE_BY_KEY: Record<string, InterfaceDef> = Object.fromEntries
   INTERFACES.map((i) => [i.key, i]),
 );
 
+/**
+ * Athlete gender scope.
+ *
+ * Stored as a special action_key on the `athletes` interface in
+ * worker_permissions. It is deliberately NOT one of the catalog `actions`
+ * above — it is a single-choice visibility restriction, not a toggleable
+ * button, so it is rendered by its own control in the Permissions dialog and
+ * read back through PermissionSet.athleteGender().
+ *
+ *   athletes:scope_gender_men   -> the worker only sees male athletes
+ *   athletes:scope_gender_women -> the worker only sees female athletes
+ *   (neither row)               -> the worker sees every athlete (men + women)
+ *
+ * The stored strings match the `gender` column values on athletes ('male' /
+ * 'female'), so no mapping table is needed.
+ */
+export const ATHLETE_SCOPE_MEN = 'scope_gender_men';
+export const ATHLETE_SCOPE_WOMEN = 'scope_gender_women';
+export type AthleteGenderScope = 'men' | 'women' | 'both';
+
 /** A permission row as stored in worker_permissions. action_key null = the interface itself. */
 export interface PermissionRow {
   interface_key: string;
@@ -213,6 +233,19 @@ export class PermissionSet {
   /** Is this button action allowed? */
   can(interfaceKey: string, action: ActionKey): boolean {
     return this.admin || this.actions.has(`${interfaceKey}:${action}`);
+  }
+
+  /**
+   * Which athletes may this user see?
+   *   'male'   -> only male athletes
+   *   'female' -> only female athletes
+   *   null     -> no restriction (every athlete). Admins are always unrestricted.
+   */
+  athleteGender(): 'male' | 'female' | null {
+    if (this.admin) return null;
+    if (this.actions.has(`athletes:${ATHLETE_SCOPE_MEN}`)) return 'male';
+    if (this.actions.has(`athletes:${ATHLETE_SCOPE_WOMEN}`)) return 'female';
+    return null;
   }
 
   /** Interfaces this user may see, in catalog order. */
